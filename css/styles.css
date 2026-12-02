@@ -19,6 +19,7 @@
   --branco: #ffffff;
   --fundo-claro: #f4f4f4;
   --fundo-frio: #e6eaeb;
+  --fundo-neutro-escuro: #dedfe4;  /* faixa atrás dos especialistas */
   --borda: #cacdd6;
 
   /* apoio */
@@ -215,28 +216,37 @@ a { color: inherit; }
   border-bottom: 1px solid var(--fundo-frio);
 }
 
+/* no desktop os filtros quebram linha em vez de serem cortados;
+   no celular continuam numa linha só, rolando na horizontal */
 .filtros__lista {
   display: flex;
-  gap: 8px;
-  padding: 14px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 0;
 }
 
-.filtros__lista::-webkit-scrollbar { display: none; }
+@media (max-width: 767px) {
+  .filtros__lista {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filtros__lista::-webkit-scrollbar { display: none; }
+}
 
 .chip {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--borda);
   border-radius: 999px;
   background: var(--branco);
   color: var(--texto);
-  font: 600 14px var(--fonte-texto);
+  font: 600 13px var(--fonte-texto);
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
@@ -250,13 +260,13 @@ a { color: inherit; }
 }
 
 .chip__total {
-  min-width: 22px;
-  padding: 0 6px;
+  min-width: 20px;
+  padding: 0 5px;
   border-radius: 999px;
   background: var(--fundo-frio);
   color: var(--texto-suave);
-  font-size: 12px;
-  line-height: 20px;
+  font-size: 11px;
+  line-height: 18px;
   text-align: center;
 }
 
@@ -270,9 +280,44 @@ a { color: inherit; }
 .conteudo {
   flex: 1;
   padding: 48px 0 var(--secao-y);
+  overflow-x: clip;  /* a faixa de fundo dos especialistas vai de ponta a ponta */
+  display: flex;
+  flex-direction: column;
+}
+
+/* em páginas curtas, a seção de especialistas estica e a faixa cinza preenche
+   o espaço até o rodapé, sem sobrar uma tira clara no meio */
+.conteudo > .container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .secao + .secao { margin-top: 56px; }
+
+/* faixa cinza de largura total; como é a última seção, a margem negativa
+   anula o espaço final do conteúdo e a faixa encosta no rodapé */
+.secao--especialistas {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: calc(-1 * var(--secao-y));
+  padding-bottom: 32px;
+  flex-grow: 1;
+}
+
+.secao + .secao--especialistas { margin-top: 88px; }
+
+.secao--especialistas::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -32px;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--fundo-neutro-escuro);
+}
 
 .secao__cabecalho {
   display: flex;
@@ -287,11 +332,6 @@ a { color: inherit; }
 .secao__cabecalho p {
   margin-top: 4px;
   color: var(--texto-suave);
-}
-
-.secao__destaque h2::before {
-  content: "★ ";
-  color: var(--destaque);
 }
 
 .botao-texto {
@@ -325,28 +365,6 @@ a { color: inherit; }
   .secao__cabecalho h2 { font-size: 24px; }
 }
 
-/* ---------- subgrupos por ano ---------- */
-
-.subgrupo + .subgrupo { margin-top: 32px; }
-
-.subgrupo__titulo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-  color: var(--destaque-medio);
-  font: 700 13px var(--fonte-texto);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.subgrupo__titulo::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--fundo-frio);
-}
-
 /* ---------- cards ---------- */
 
 .grade {
@@ -357,6 +375,50 @@ a { color: inherit; }
 
 @media (max-width: 767px) {
   .grade { grid-template-columns: 1fr; gap: 12px; }
+}
+
+/* ---------- faixa rolável (demais seções) ---------- */
+
+.faixa {
+  --por-linha: 4;
+  --espaco: 20px;
+  position: relative;
+}
+
+@media (max-width: 1199px) { .faixa { --por-linha: 3; } }
+@media (max-width: 900px)  { .faixa { --por-linha: 2; } }
+/* no celular aparece um pedaço do próximo card, indicando que dá para arrastar */
+@media (max-width: 767px)  { .faixa { --por-linha: 1.15; --espaco: 12px; } }
+
+/* o respiro em volta do trilho evita cortar a sombra e o "levantar" do hover */
+.faixa__trilho {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--por-linha) - 1) * var(--espaco)) / var(--por-linha));
+  gap: var(--espaco);
+  margin: -8px -6px -28px;
+  padding: 8px 6px 28px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 6px;
+  scrollbar-width: none;
+}
+
+.faixa__trilho::-webkit-scrollbar { display: none; }
+
+.faixa__trilho > .card { scroll-snap-align: start; }
+
+.faixa .carrossel__seta { display: none; }
+
+.faixa--rolavel .carrossel__seta { display: grid; }
+
+.faixa .carrossel__seta--anterior { left: calc(-1 * var(--gutter) + 4px); }
+.faixa .carrossel__seta--proximo { right: calc(-1 * var(--gutter) + 4px); }
+
+.faixa .carrossel__seta:disabled { opacity: 0; pointer-events: none; }
+
+@media (max-width: 767px) {
+  .faixa--rolavel .carrossel__seta { display: none; }
 }
 
 .card {
@@ -443,11 +505,61 @@ a { color: inherit; }
   font-size: 13px;
 }
 
+/* descrições sempre com 3 linhas de altura; o excesso vira reticências */
+.card__descricao,
+.especialista__descricao {
+  display: -webkit-box;
+  height: calc(3 * 1.55em);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  line-height: 1.55;
+}
+
 .card__descricao {
-  flex: 1;
   color: var(--texto-suave);
   font-size: 15px;
 }
+
+/* empurra o rodapé para baixo quando o título ocupa menos linhas */
+.card__rodape { margin-top: auto; }
+
+.card__autor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+  color: var(--rotulo);
+  font-size: 13px;
+}
+
+.card__autor svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.card__autor strong,
+.card__autor-link {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+/* fica acima do link que cobre o card */
+.card__autor-link {
+  position: relative;
+  z-index: 1;
+  text-decoration: underline;
+  text-decoration-color: var(--destaque-claro);
+  text-underline-offset: 3px;
+}
+
+.card__autor-link:hover { color: var(--destaque-medio); }
 
 .card__rodape {
   display: flex;
@@ -498,6 +610,211 @@ a { color: inherit; }
   border-color: var(--verde);
   background: var(--verde);
   color: var(--roxo-950);
+}
+
+/* ---------- carrossel de especialistas ---------- */
+
+.carrossel { --carrossel-card: 250px; }
+
+.carrossel__palco { position: relative; }
+
+.carrossel__trilho {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  /* o espaço embaixo deixa a sombra do card central aparecer inteira */
+  padding: 8px calc(50% - var(--carrossel-card) / 2) 56px;
+  margin-bottom: -40px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.carrossel__trilho::-webkit-scrollbar { display: none; }
+
+.carrossel__trilho:focus-visible { outline-offset: -3px; }
+
+.especialista {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--carrossel-card);
+  min-height: 360px;
+  padding: 24px 20px 20px;
+  border: 1px solid var(--fundo-frio);
+  border-radius: 20px;
+  background: var(--branco);
+  box-shadow: var(--sombra);
+  text-align: center;
+  scroll-snap-align: center;
+  opacity: .5;
+  transform: scale(.86);
+  transition: transform .3s, opacity .3s, box-shadow .3s, border-color .3s;
+  cursor: pointer;
+}
+
+.especialista.ativo {
+  opacity: 1;
+  transform: scale(1);
+  border-color: var(--destaque-claro);
+  box-shadow: var(--sombra-hover);
+}
+
+.especialista.ativo:hover { transform: translateY(-4px); }
+
+.especialista:not(.ativo):hover { opacity: .75; }
+
+.especialista .card__icone {
+  width: 104px;
+  height: 104px;
+  border-width: 3px;
+}
+
+.especialista .card__icone--iniciais { font-size: 32px; border-radius: 50%; }
+
+.especialista__ano {
+  margin-top: 16px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(133 94 222 / 10%);
+  color: var(--destaque-medio);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.especialista__nome {
+  margin-top: 10px;
+  font-size: 20px;
+}
+
+.especialista__descricao {
+  margin-top: 8px;
+  margin-bottom: auto;
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.especialista__acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--fundo-claro);
+}
+
+.especialista__agendar {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  border-radius: var(--raio-pequeno);
+  background: var(--roxo-900);
+  color: var(--branco);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background .15s;
+}
+
+.especialista.ativo:hover .especialista__agendar { background: var(--destaque); }
+
+.especialista__agendar svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* no card vertical o botão de copiar mostra só o ícone (o nome está no aria-label) */
+.especialista .card__copiar {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.especialista .card__copiar span { display: none; }
+
+.especialista:has(.card__link:focus-visible) { outline: 3px solid var(--destaque-claro); outline-offset: 3px; }
+
+.carrossel__seta {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  border: 1px solid var(--borda);
+  border-radius: 50%;
+  background: var(--branco);
+  color: var(--titulo);
+  box-shadow: var(--sombra);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s, opacity .15s;
+}
+
+.carrossel__seta--anterior { left: 0; }
+.carrossel__seta--proximo { right: 0; }
+
+.carrossel__seta:hover:not(:disabled) {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: var(--branco);
+}
+
+.carrossel__seta:disabled { opacity: .35; cursor: default; }
+
+.carrossel__seta svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.carrossel__pontos {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.carrossel__ponto {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rotulo-claro);
+  cursor: pointer;
+  transition: width .2s, background .2s;
+}
+
+.carrossel__ponto[aria-current="true"] {
+  width: 28px;
+  background: var(--destaque);
+}
+
+@media (max-width: 767px) {
+  .carrossel { --carrossel-card: 230px; }
+  .especialista { min-height: 340px; padding: 20px 16px 16px; }
+  .especialista .card__icone { width: 92px; height: 92px; }
+  .carrossel__seta { width: 40px; height: 40px; margin-top: -20px; }
 }
 
 /* ---------- vazio ---------- */

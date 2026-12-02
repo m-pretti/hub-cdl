@@ -7,7 +7,10 @@ A equipe do CDL envia um único link aos alunos, e todos os links ficam reunidos
 
 - Cards com ícone, título, descrição curta e domínio de cada link
 - Filtro por categoria e busca por nome, descrição, categoria ou tags (sem diferenciar acentos)
-- Seção de **Destaques** na página inicial
+- Cada seção mostra os cards lado a lado; quando há mais links do que cabem na tela, aparecem setas e a seção rola na horizontal (no celular, é só arrastar). Resultados de busca aparecem em grade
+- Descrições com altura fixa de 3 linhas, para todos os cards ficarem do mesmo tamanho
+- **Extensões da comunidade**: ferramentas feitas por alunos (ex.: Adalove Modern UI), sempre como penúltima seção
+- **Especialistas de carreira** em carrossel de cards verticais, sempre como última seção: o card do centro fica em destaque, e as setas, os pontos, as setas do teclado ou um clique num card lateral trazem outro especialista para o centro
 - Botão **Copiar link** em cada card, para quem só quer pegar o link e colar
 - **Copiar link da categoria**, que gera um endereço como `?categoria=carreira` e abre o hub já filtrado
 - Atalhos: `/` foca a busca e `Esc` limpa
@@ -33,16 +36,19 @@ Não tem build nem dependências: é HTML, CSS e JS puros.
 {
   id: "linkedin",
   titulo: "LinkedIn",
-  descricao: "Rede profissional para montar seu perfil e acompanhar vagas.",
+  descricao: "Rede profissional para montar seu perfil e acompanhar vagas.", // até ~90 caracteres (3 linhas)
   url: "https://www.linkedin.com/",
   categoria: "carreira",          // id de uma das HUB_CATEGORIAS
   icone: "icons/linkedin.png",    // opcional; sem ícone, o card mostra as iniciais
   tags: ["networking", "vagas"],  // opcional; ajuda na busca
-  destaque: true,                 // opcional; aparece em "Destaques"
+  autor: "Fulano de Tal",         // opcional; mostra "Feito por …" no card
+  autorUrl: "https://github.com/fulano", // opcional; o nome do autor vira link
 },
 ```
 
-Para criar uma categoria nova, adicione um item em `HUB_CATEGORIAS`. A ordem desse array é a ordem dos filtros e das seções. Categorias sem links não aparecem.
+Para criar uma categoria nova, adicione um item em `HUB_CATEGORIAS`. A ordem desse array é a ordem dos filtros e das seções, com uma exceção: `extensoes` e `especialistas` são sempre as duas últimas, nessa ordem. Categorias sem links não aparecem.
+
+Para adicionar um especialista, use `categoria: "especialistas"`, o campo `ano` (1 a 4) e, se tiver, `foto` com uma imagem em `icons/especialistas/`. Sem foto, o card mostra as iniciais. Os cards do carrossel seguem a ordem dos anos.
 
 ## Rodar localmente
 

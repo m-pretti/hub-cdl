@@ -1,9 +1,15 @@
 (function () {
   "use strict";
 
-  const CATEGORIAS = window.HUB_CATEGORIAS || [];
-  const LINKS = window.HUB_LINKS || [];
   const TODAS = "todas";
+  /* especialistas vira o carrossel com card central em destaque */
+  const ESPECIALISTAS = "especialistas";
+  /* estas categorias ficam sempre no fim, nesta ordem (seções e filtros) */
+  const CATEGORIAS_FINAIS = ["extensoes", ESPECIALISTAS];
+
+  const posicaoFinal = (categoria) => CATEGORIAS_FINAIS.indexOf(categoria.id);
+  const CATEGORIAS = (window.HUB_CATEGORIAS || []).slice().sort((a, b) => posicaoFinal(a) - posicaoFinal(b));
+  const LINKS = window.HUB_LINKS || [];
 
   const elFiltros = document.getElementById("filtros");
   const elConteudo = document.getElementById("conteudo");
@@ -16,6 +22,16 @@
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
   const ICONE_COMPARTILHAR =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
+  const ICONE_CALENDARIO =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  const ICONE_PESSOA =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+  const ICONE_SETA_ESQUERDA =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+  const ICONE_SETA_DIREITA =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+
+  const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const estado = lerEstadoDaUrl();
 
@@ -129,6 +145,7 @@
           dominio(link.url),
           categoria && categoria.nome,
           link.ano && nomeDoAno(link.ano),
+          link.autor,
           ...(link.tags || []),
         ].join(" ")
       );
@@ -152,25 +169,40 @@
     return caixa;
   }
 
-  function criarCard(link) {
-    const categoria = categoriaPorId(link.categoria);
-
-    const botaoCopiar = el("button", {
+  function criarBotaoCopiar(link) {
+    const botao = el("button", {
       type: "button",
       class: "card__copiar",
       "aria-label": `Copiar link de ${link.titulo}`,
       html: `${ICONE_COPIAR}<span>Copiar link</span>`,
     });
-    botaoCopiar.addEventListener("click", async () => {
+    botao.addEventListener("click", async () => {
       if (!(await copiar(link.url))) return avisar("Não foi possível copiar o link");
       avisar(`Link de ${link.titulo} copiado`);
-      botaoCopiar.classList.add("copiado");
-      botaoCopiar.innerHTML = `${ICONE_CHECK}<span>Copiado</span>`;
+      botao.classList.add("copiado");
+      botao.innerHTML = `${ICONE_CHECK}<span>Copiado</span>`;
       setTimeout(() => {
-        botaoCopiar.classList.remove("copiado");
-        botaoCopiar.innerHTML = `${ICONE_COPIAR}<span>Copiar link</span>`;
+        botao.classList.remove("copiado");
+        botao.innerHTML = `${ICONE_COPIAR}<span>Copiar link</span>`;
       }, 2000);
     });
+    return botao;
+  }
+
+  /* "Feito por Fulano"; com autorUrl, o nome vira link (GitHub, LinkedIn…) */
+  function criarAutor(link) {
+    const nome = link.autorUrl
+      ? el("a", { class: "card__autor-link", href: link.autorUrl, target: "_blank", rel: "noopener", texto: link.autor })
+      : el("strong", { texto: link.autor });
+    return el("p", { class: "card__autor" }, [
+      el("span", { html: ICONE_PESSOA }),
+      document.createTextNode("Feito por "),
+      nome,
+    ]);
+  }
+
+  function criarCard(link) {
+    const categoria = categoriaPorId(link.categoria);
 
     return el("article", { class: "card" }, [
       el("div", { class: "card__topo" }, [
@@ -183,31 +215,185 @@
         ]),
       ]),
       el("p", { class: "card__descricao", texto: link.descricao }),
+      link.autor && criarAutor(link),
       el("div", { class: "card__rodape" }, [
         categoria &&
           el("span", {
             class: "card__categoria",
             texto: link.ano ? `${categoria.nome} · ${nomeDoAno(link.ano)}` : categoria.nome,
           }),
-        botaoCopiar,
+        criarBotaoCopiar(link),
       ]),
     ]);
   }
 
-  /* links com "ano" viram subgrupos (1º ano, 2º ano…); os demais ficam numa grade só */
-  function criarGrades(links) {
-    if (!links.some((link) => link.ano)) return [el("div", { class: "grade" }, links.map(criarCard))];
-
-    const anos = [...new Set(links.map((link) => link.ano || 0))].sort((a, b) => a - b);
-    return anos.map((ano) =>
-      el("div", { class: "subgrupo" }, [
-        el("h3", { class: "subgrupo__titulo", texto: ano ? nomeDoAno(ano) : "Todos os anos" }),
-        el("div", { class: "grade" }, links.filter((link) => (link.ano || 0) === ano).map(criarCard)),
-      ])
-    );
+  function criarSeta(direcao, rotulo, onclick) {
+    return el("button", {
+      type: "button",
+      class: `carrossel__seta carrossel__seta--${direcao}`,
+      "aria-label": rotulo,
+      html: direcao === "anterior" ? ICONE_SETA_ESQUERDA : ICONE_SETA_DIREITA,
+      onclick,
+    });
   }
 
-  function criarSecao({ titulo, descricao, links, classe, categoriaId }) {
+  function comportamentoDaRolagem() {
+    return reduzirMovimento.matches ? "auto" : "smooth";
+  }
+
+  /* ---------- faixa rolável (demais seções) ---------- */
+
+  /* cards normais lado a lado; quando não cabem na largura, aparecem as setas
+     e a faixa rola de uma "página" de cards por vez */
+  function criarFaixa(links) {
+    const trilho = el("div", { class: "faixa__trilho" }, links.map(criarCard));
+    const anterior = criarSeta("anterior", "Ver links anteriores", () => rolar(-1));
+    const proximo = criarSeta("proximo", "Ver próximos links", () => rolar(1));
+    const faixa = el("div", { class: "faixa" }, [anterior, trilho, proximo]);
+
+    function rolar(direcao) {
+      trilho.scrollBy({ left: direcao * trilho.clientWidth, behavior: comportamentoDaRolagem() });
+    }
+
+    function atualizarSetas() {
+      const maximo = trilho.scrollWidth - trilho.clientWidth;
+      faixa.classList.toggle("faixa--rolavel", maximo > 1);
+      anterior.disabled = trilho.scrollLeft <= 1;
+      proximo.disabled = trilho.scrollLeft >= maximo - 1;
+    }
+
+    let quadro;
+    trilho.addEventListener("scroll", () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(atualizarSetas);
+    });
+    new ResizeObserver(atualizarSetas).observe(trilho);
+
+    return faixa;
+  }
+
+  /* ---------- carrossel de especialistas ---------- */
+
+  function criarCardEspecialista(link) {
+    return el("article", { class: "especialista" }, [
+      criarIcone(link),
+      el("span", { class: "especialista__ano", texto: link.ano ? nomeDoAno(link.ano) : "Todos os anos" }),
+      el("h3", { class: "especialista__nome" }, [
+        el("a", { class: "card__link", href: link.url, target: "_blank", rel: "noopener", texto: link.titulo }),
+      ]),
+      el("p", { class: "especialista__descricao", texto: link.descricao }),
+      el("div", { class: "especialista__acoes" }, [
+        el("span", { class: "especialista__agendar", html: `${ICONE_CALENDARIO}<span>Agendar horário</span>` }),
+        criarBotaoCopiar(link),
+      ]),
+    ]);
+  }
+
+  /* o card mais perto do centro do trilho fica em destaque; setas, pontos,
+     teclado e clique num card lateral levam o card escolhido ao centro */
+  function criarCarrossel(links) {
+    const ordenados = links.slice().sort((a, b) => (a.ano || 0) - (b.ano || 0));
+    const cards = ordenados.map(criarCardEspecialista);
+    let ativo = -1;
+
+    const trilho = el(
+      "div",
+      { class: "carrossel__trilho", tabindex: "0", role: "group", "aria-label": "Especialistas de carreira" },
+      cards
+    );
+    const anterior = criarSeta("anterior", "Especialista anterior", () => irPara(ativo - 1));
+    const proximo = criarSeta("proximo", "Próximo especialista", () => irPara(ativo + 1));
+    const pontos = ordenados.map((link, indice) =>
+      el("button", {
+        type: "button",
+        class: "carrossel__ponto",
+        "aria-label": `Mostrar ${link.titulo}`,
+        onclick: () => irPara(indice),
+      })
+    );
+
+    function posicaoCentralizada(card) {
+      return card.offsetLeft - (trilho.clientWidth - card.offsetWidth) / 2;
+    }
+
+    function irPara(indice) {
+      const card = cards[Math.max(0, Math.min(cards.length - 1, indice))];
+      trilho.scrollTo({ left: posicaoCentralizada(card), behavior: comportamentoDaRolagem() });
+    }
+
+    function marcarAtivo() {
+      const centro = trilho.scrollLeft + trilho.clientWidth / 2;
+      let maisPerto = 0;
+      let menorDistancia = Infinity;
+      cards.forEach((card, indice) => {
+        const distancia = Math.abs(card.offsetLeft + card.offsetWidth / 2 - centro);
+        if (distancia < menorDistancia) {
+          menorDistancia = distancia;
+          maisPerto = indice;
+        }
+      });
+      if (maisPerto === ativo) return;
+      ativo = maisPerto;
+      cards.forEach((card, indice) => card.classList.toggle("ativo", indice === ativo));
+      pontos.forEach((ponto, indice) => ponto.setAttribute("aria-current", String(indice === ativo)));
+      anterior.disabled = ativo === 0;
+      proximo.disabled = ativo === cards.length - 1;
+    }
+
+    let quadro;
+    trilho.addEventListener("scroll", () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(marcarAtivo);
+    });
+
+    trilho.addEventListener("keydown", (evento) => {
+      if (evento.target !== trilho) return;
+      if (evento.key === "ArrowLeft" || evento.key === "ArrowRight") {
+        evento.preventDefault();
+        irPara(ativo + (evento.key === "ArrowRight" ? 1 : -1));
+      }
+    });
+
+    /* guarda qual card estava no centro quando o clique começou, porque o foco
+       do clique já dispara a rolagem antes do evento "click" chegar */
+    let ativoNoToque = null;
+    cards.forEach((card, indice) => {
+      card.addEventListener("pointerdown", () => {
+        ativoNoToque = ativo;
+      });
+      /* card lateral: o primeiro clique só traz para o centro */
+      card.addEventListener("click", (evento) => {
+        const estavaNoCentro = (ativoNoToque === null ? ativo : ativoNoToque) === indice;
+        ativoNoToque = null;
+        if (estavaNoCentro || evento.target.closest(".card__copiar")) return;
+        evento.preventDefault();
+        irPara(indice);
+      });
+      card.addEventListener("focusin", () => {
+        if (indice !== ativo) irPara(indice);
+      });
+    });
+
+    /* mantém o card ativo centralizado quando a largura muda (e marca o primeiro ao montar) */
+    new ResizeObserver(() => {
+      if (ativo >= 0) trilho.scrollLeft = posicaoCentralizada(cards[ativo]);
+      marcarAtivo();
+    }).observe(trilho);
+
+    return el("div", { class: "carrossel" }, [
+      el("div", { class: "carrossel__palco" }, [anterior, trilho, proximo]),
+      el("div", { class: "carrossel__pontos" }, pontos),
+    ]);
+  }
+
+  function criarLista(links, categoriaId, emGrade) {
+    if (emGrade) return el("div", { class: "grade" }, links.map(criarCard));
+    if (categoriaId === ESPECIALISTAS) return criarCarrossel(links);
+    return criarFaixa(links);
+  }
+
+  /* emGrade: resultados de busca ficam em grade, para mostrar tudo de uma vez */
+  function criarSecao({ titulo, descricao, links, categoriaId, emGrade }) {
     let compartilhar = null;
     if (categoriaId) {
       compartilhar = el("button", {
@@ -221,12 +407,13 @@
       });
     }
 
-    return el("section", { class: `secao ${classe || ""}`.trim() }, [
+    const classe = categoriaId === ESPECIALISTAS && !emGrade ? "secao secao--especialistas" : "secao";
+    return el("section", { class: classe }, [
       el("div", { class: "secao__cabecalho" }, [
         el("div", {}, [el("h2", { texto: titulo }), descricao && el("p", { texto: descricao })]),
         compartilhar,
       ]),
-      ...(categoriaId ? criarGrades(links) : [el("div", { class: "grade" }, links.map(criarCard))]),
+      criarLista(links, categoriaId, emGrade),
     ]);
   }
 
@@ -290,19 +477,12 @@
     if (estado.busca) {
       const plural = resultado.length === 1 ? "resultado" : "resultados";
       elConteudo.replaceChildren(
-        criarSecao({ titulo: `${resultado.length} ${plural} para “${estado.busca}”`, links: resultado })
+        criarSecao({ titulo: `${resultado.length} ${plural} para “${estado.busca}”`, links: resultado, emGrade: true })
       );
       return;
     }
 
     const secoes = [];
-
-    if (estado.categoria === TODAS) {
-      const destaques = resultado.filter((link) => link.destaque);
-      if (destaques.length) {
-        secoes.push(criarSecao({ titulo: "Destaques", links: destaques, classe: "secao__destaque" }));
-      }
-    }
 
     CATEGORIAS.forEach((categoria) => {
       const links = resultado.filter((link) => link.categoria === categoria.id);
